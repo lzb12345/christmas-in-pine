@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="theme-color" content="#05030a" />
+<title>Christmas in Pine · 竖屏录制版</title>
+<meta name="description" content="竖屏录制版：上方是手部识别画面，下方是粒子圣诞树。" />
+<link rel="stylesheet" href="./assets/css/style.css" />
+<link rel="stylesheet" href="./assets/css/vertical.css" />
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>✦</text></svg>" />
+<script type="importmap">
+{
+  "imports": {
+    "three": "./vendor/three/build/three.module.js",
+    "three/addons/": "./vendor/three/examples/jsm/"
+  }
+}
+</script>
+<script>
+  // The stage is the card layout: the scene fills the screen and the small
+  // camera card floats in the top-left corner. main.js reads ?frame=card
+  // from the address, so make sure it is there before the scene module runs.
+  document.documentElement.dataset.frame = 'card';
+  (function () {
+    try {
+      const search = new URLSearchParams(location.search);
+      if (search.get('frame') === 'card') return;
+      search.set('frame', 'card');
+      history.replaceState(history.state, '', `${location.pathname}?${search}${location.hash}`);
+    } catch (error) {
+      // file:// without history support: the page still works without it.
+    }
+  })();
+</script>
+</head>
+<body class="pixel-ui">
+  <div id="stage">
+    <canvas id="scene" aria-label="粒子场景"></canvas>
+    <div class="focus-scrim" id="focus-scrim" aria-hidden="true"></div>
+    <div class="grain" aria-hidden="true"></div>
+    <div class="vignette" aria-hidden="true"></div>
+
+    <!-- The landscape HUD has to exist because main.js binds to it; vertical.css
+         hides everything except the pieces the portrait layout reuses. -->
+    <header class="hud-top">
+      <div class="mark" aria-hidden="true">✦</div>
+      <div class="top-actions">
+        <button id="bgm-btn" class="pill-btn bgm-btn" type="button" aria-label="背景音乐开关" title="点击切换背景音乐 (M)">
+          <span class="bgm-bars" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span class="bgm-label">音乐</span>
+        </button>
+        <button id="help-btn" class="ghost-btn" type="button" aria-label="玩法指南" title="玩法指南">
+          <span class="help-glyph">?</span>
+        </button>
+        <button id="camera-btn" class="pill-btn" type="button">
+          <span class="live-dot" aria-hidden="true"></span>
+          <span class="pill-label">开启手势控制</span>
+        </button>
+      </div>
+    </header>
+
+    <section class="ritual" id="ritual" aria-label="进度">
+      <ol class="ritual-steps" id="ritual-steps">
+        <li data-step="0"><i>♡</i><span>爱心</span></li>
+        <li data-step="1"><i>✧</i><span>生长</span></li>
+        <li data-step="2"><i>✦</i><span>彩灯</span></li>
+        <li data-step="3"><i>☆</i><span>树星</span></li>
+        <li data-step="4"><i>✺</i><span>星云</span></li>
+      </ol>
+      <div class="ritual-hint">
+        <span id="ritual-hint">左手张开</span>
+        <button id="skip-btn" class="mini-btn" type="button" title="跳过当前步骤">开始</button>
+        <button id="reset-btn" class="mini-icon" type="button" aria-label="重新开始" title="重新开始">↺</button>
+      </div>
+    </section>
+
+    <div class="hand-cursor" id="hand-cursor" aria-hidden="true"></div>
+    <div class="magic-ring" id="magic-ring" aria-hidden="true"><span></span></div>
+    <div class="flash" id="flash" aria-hidden="true"></div>
+    <div class="drop-veil" id="drop-veil" aria-hidden="true">
+      <div><span>＋</span><p>松开，让照片漂进粒子星云</p></div>
+    </div>
+
+    <!-- card layout: hand tracking card -->
+    <div class="v-cam-standby" aria-hidden="true">
+      <div class="v-cam-standby-inner">
+        <span class="v-cam-standby-glyph">✋</span>
+        <span class="v-cam-standby-copy">手部识别画面<br>会出现在这里</span>
+      </div>
+    </div>
+
+    <div class="camera-panel" id="camera-panel" data-wide="" hidden>
+      <div class="cam-frame">
+        <video id="cam" playsinline muted autoplay></video>
+        <canvas id="skeleton"></canvas>
+        <span class="cam-badge"><i></i>HAND TRACKING</span>
+      </div>
+      <div class="cam-readout">
+        <span class="cam-caption">当前手势</span>
+        <strong id="gesture-name">待机</strong>
+        <button id="camera-close" class="cam-close" type="button" aria-label="关闭摄像头">✕</button>
+      </div>
+    </div>
+
+    <!-- 添加照片 / 已添加数量：顶部左上角的小胶囊，点击打开相册 -->
+    <button class="pill-btn photo-btn v-photo-chip" id="photo-btn" type="button" title="添加照片">
+      <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <rect x="3" y="4.5" width="18" height="15" rx="2.5"/><circle cx="8.5" cy="9.5" r="1.6"/><path d="M4 17l5-5 4 4 2.5-2.5L20 18"/>
+      </svg>
+      <span class="photo-label">相册</span>
+      <span class="photo-count" id="photo-count">0</span>
+    </button>
+
+    <!-- between the camera and the tree: stage hint + progress -->
+    <div class="v-caption" id="v-caption">
+      <!-- only its bottom edge matters: it marks where the camera card ends -->
+      <p class="v-caption-hint" id="v-caption-hint" aria-hidden="true"></p>
+      <span class="v-caption-progress" id="v-caption-progress" hidden>
+        <span class="v-caption-meter" id="v-caption-meter"><i></i></span>
+        <span class="v-caption-count" id="v-caption-count"></span>
+      </span>
+      <span class="v-caption-edge" id="v-caption-edge" aria-hidden="true"></span>
+    </div>
+
+    <!-- corner hint; fades out once tracking starts -->
+    <aside class="v-hint" id="v-hint">
+      <span id="v-hint-text">想要手部画面 · 按 C 或点「开启」</span>
+      <button id="v-hint-camera" class="v-hint-btn" type="button">开启</button>
+    </aside>
+
+    <div class="booth" id="booth" hidden>
+      <div class="booth-scrim" aria-hidden="true"></div>
+      <div class="booth-shell">
+        <header class="booth-head">
+          <div>
+            <p class="booth-kicker">CHRISTMAS PHOTO BOOTH</p>
+            <h2>和圣诞树合照</h2>
+          </div>
+          <button id="booth-close-top" class="booth-close" type="button" aria-label="关闭合照">✕</button>
+        </header>
+        <div class="booth-stage">
+          <div class="booth-card" id="booth-card">
+            <div class="booth-string" aria-hidden="true"></div>
+            <div class="booth-clip" aria-hidden="true"><span></span></div>
+            <div class="booth-media" id="booth-media" data-filter="none">
+              <video id="booth-video" playsinline muted autoplay></video>
+              <div class="booth-filter" aria-hidden="true"></div>
+              <div class="booth-doodles" id="booth-doodles" aria-hidden="true"></div>
+              <div class="booth-fx" id="booth-fx" aria-hidden="true"></div>
+              <div class="booth-emojis" id="booth-emojis"></div>
+            </div>
+            <div class="booth-caption">Merry Christmas</div>
+          </div>
+          <p class="booth-tip" id="booth-tip">张开手掌倒计时 · 选滤镜 · 点 emoji 添加</p>
+          <p class="booth-gesture" id="booth-gesture">手势：待机</p>
+        </div>
+        <div class="booth-controls">
+          <div class="booth-filters" id="booth-filters" role="group" aria-label="照片滤镜">
+            <button class="filter-chip is-active" type="button" data-ratio="landscape">横版 4:3</button>
+            <button class="filter-chip" type="button" data-ratio="portrait">竖版 3:4</button>
+            <span class="filter-sep" aria-hidden="true"></span>
+            <button class="filter-chip is-active" type="button" data-filter="none">原片</button>
+            <button class="filter-chip" type="button" data-filter="film">暖冬胶片</button>
+            <button class="filter-chip" type="button" data-filter="snow">雪夜</button>
+            <button class="filter-chip" type="button" data-filter="gold">金粉光斑</button>
+            <button class="filter-chip" type="button" data-filter="dream">梦幻朦胧</button>
+            <button class="filter-chip" type="button" data-filter="warm">暖调午后</button>
+          </div>
+          <div class="emoji-tray" id="emoji-tray" role="group" aria-label="emoji 装饰"></div>
+          <div class="emoji-size-row" id="emoji-size-row">
+            <span class="emoji-size-caption">贴纸大小</span>
+            <button id="emoji-smaller" class="emoji-size-btn" type="button" aria-label="缩小贴纸">−</button>
+            <input id="emoji-size" class="emoji-size" type="range" min="6" max="30" step="1" value="12" aria-label="贴纸大小" />
+            <button id="emoji-bigger" class="emoji-size-btn" type="button" aria-label="放大贴纸">＋</button>
+            <span id="emoji-size-value" class="emoji-size-value">12%</span>
+          </div>
+          <div class="booth-actions">
+            <button id="booth-clear" class="booth-clear" type="button">清空</button>
+            <button id="booth-shutter" class="booth-shutter" type="button" aria-label="拍合照"><span></span></button>
+            <div class="booth-face-tools">
+              <button id="booth-auto-hat" class="booth-hat-btn is-active" type="button" title="自动识别最多三张脸，实时跟随戴圣诞帽">🎅 帽子</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="booth-countdown" id="booth-countdown" hidden>
+        <span class="booth-countdown-number is-pixel" id="booth-countdown-number"><img class="pixel-digit" src="./assets/pixel/digit-5.svg" alt="5"></span>
+        <p class="booth-countdown-label">准备好，看镜头</p>
+      </div>
+      <div class="booth-flash" id="booth-flash" aria-hidden="true"></div>
+      <div class="booth-result" id="booth-result" hidden>
+        <button id="booth-result-close" class="booth-close booth-result-close" type="button" aria-label="关闭合照">✕</button>
+        <div class="booth-result-inner">
+          <p class="booth-kicker">YOUR CHRISTMAS PHOTO</p>
+          <h2>合照生成啦</h2>
+          <img id="booth-photo" alt="和圣诞树的合照" />
+          <p class="booth-save-note">长按图片也可以保存到手机相册</p>
+          <p class="booth-limit-note" id="booth-limit-note" hidden>树上已经挂满 24 份回忆，先删掉一些再挂。</p>
+          <button id="booth-manage" class="booth-secondary booth-manage" type="button" hidden>管理照片</button>
+          <div class="booth-result-actions">
+            <a id="booth-download" class="booth-primary" download="christmas-photo.png" href="#">保存照片</a>
+            <button id="booth-add-tree" class="booth-secondary" type="button">挂到树上</button>
+            <button id="booth-share" class="booth-secondary" type="button" hidden>分享</button>
+            <button id="booth-retake" class="booth-secondary" type="button">重拍</button>
+          </div>
+          <button id="booth-done" class="booth-done" type="button">完成</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="photo-callout" id="photo-callout" hidden>
+      <p class="callout-kicker">MEMORIES IN THE STARDUST</p>
+      <h3>把照片放进星云</h3>
+      <p class="callout-copy">选择 1–12 张照片，它们会变成漂浮的记忆卡片。</p>
+      <div class="callout-actions">
+        <button id="callout-add" class="callout-btn" type="button">选择照片</button>
+        <button id="callout-booth" class="callout-secondary" type="button">先拍合照</button>
+      </div>
+      <span class="callout-note">也可以直接拖进这个页面</span>
+      <button class="callout-close" id="callout-close" type="button" aria-label="关闭提示">✕</button>
+    </div>
+
+    <div class="photo-tools" id="photo-tools" hidden>
+      <button id="photo-prev" class="tool-round" type="button" aria-label="上一张照片">‹</button>
+      <span id="photo-index">1 / 1</span>
+      <button id="photo-next" class="tool-round" type="button" aria-label="下一张照片">›</button>
+      <button id="photo-sound" class="tool-close tool-sound" type="button" hidden>🔇 开启声音</button>
+      <button id="photo-delete" class="tool-round tool-danger" type="button" aria-label="删除这张照片" title="删除这张照片">
+        <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">
+          <path d="M5 7h14M10 11v6M14 11v6M7 7l1 12h8l1-12M9 7V5h6v2"/>
+        </svg>
+      </button>
+      <button id="photo-clear" class="tool-close tool-clear" type="button" title="清空全部照片">清空</button>
+      <button id="photo-close" class="tool-close" type="button">收起照片</button>
+    </div>
+
+    <div class="dock">
+      <div class="dock-row">
+        <div class="themes" id="themes" role="group" aria-label="配色主题"></div>
+      </div>
+    </div>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+    <div class="loader" id="loader" hidden>
+      <div class="loader-inner">
+        <div class="loader-ring"><span></span></div>
+        <p class="loader-title">正在唤醒手势模型</p>
+        <p class="loader-sub">识别双手 · 只需几秒</p>
+      </div>
+    </div>
+
+    <div class="modal" id="help-modal" hidden>
+      <div class="modal-backdrop" data-close></div>
+      <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="help-title">
+        <button class="modal-close" type="button" data-close aria-label="关闭">✕</button>
+        <p class="modal-kicker">VERTICAL RECORDING</p>
+        <h2 id="help-title">竖屏录制版</h2>
+        <p class="modal-intro">上面是你的手部识别画面，下面是圣诞树。用 rec.html 启动会自动打开摄像头，并给出录制建议。</p>
+        <ol class="story-list">
+          <li><span class="story-index">01</span><div><strong>左手张开</strong><p>爱心落到树根炸开，凝聚树干。</p></div></li>
+          <li><span class="story-index">02</span><div><strong>右手挥动</strong><p>松针与彩球自下而上长出。</p></div></li>
+          <li><span class="story-index">03</span><div><strong>捏合横扫</strong><p>拇指食指捏合后左右来回扫三次，撒下彩灯。</p></div></li>
+          <li><span class="story-index">04</span><div><strong>双手比心</strong><p>圣诞星已在树顶；比心后树炸成星云。</p></div></li>
+          <li><span class="story-index">05</span><div><strong>握拳 / 张开 / 捏合</strong><p>聚树、散开、放大一张漂浮照片。</p></div></li>
+        </ol>
+        <div class="modal-foot">
+          <p>键盘：空格推进 · C 摄像头 · G 聚树 · X 散开 · F 照片 · R 重播 · 1–4 换色</p>
+        </div>
+      </div>
+    </div>
+
+    <input id="photo-input" type="file" accept="image/*,video/*" multiple hidden />
+    <audio id="bgm-audio" src="./assets/audio/bgm.mp3" loop preload="auto"></audio>
+    <!-- 打开摄像头后，右上角补齐「合照」，手部识别也能直接拍合照 -->
+    <div class="v-booth-slot" id="v-booth-slot">
+      <button id="v-booth-btn" class="v-booth-btn" type="button" title="和圣诞树合照">合照</button>
+    </div>
+    <p class="v-boot-error" id="v-boot-error" hidden></p>
+    <noscript><p class="noscript">请开启 JavaScript 以查看这场粒子仪式。</p></noscript>
+  </div>
+
+  <script>
+    // Portrait camera for the card.
+    //
+    // main.js shows the gesture stream on the card while the camera is on.
+    // While that is starting (or if it fails) the card would sit empty, so
+    // this script opens its own portrait stream and fills the card with it;
+    // the scene's stream takes over as soon as it is live. The card is never
+    // frozen (the tracker keeps reading this same video element).
+    (function () {
+      const state = { stream: null, starting: null, mode: 'none' };
+      window.__vcam = state;
+
+      const media = navigator.mediaDevices;
+      const video = document.getElementById('cam');
+      const panel = document.getElementById('camera-panel');
+
+      const live = (stream) => Boolean(stream) && stream.getVideoTracks().some((track) => track.readyState === 'live');
+      const sceneLive = () => Boolean(video.srcObject) && panel.classList.contains('is-tracking');
+
+      function portraitStream() {
+        if (live(state.stream)) return Promise.resolve(state.stream);
+        if (!state.starting) {
+          state.starting = media.getUserMedia({
+            audio: false,
+            video: { facingMode: 'user', width: { ideal: 720 }, height: { ideal: 960 }, frameRate: { ideal: 30 } },
+          }).then((stream) => {
+            state.stream = stream;
+            state.starting = null;
+            return stream;
+          }).catch((error) => {
+            state.starting = null;
+            console.warn('portrait camera unavailable', error);
+            return null;
+          });
+        }
+        return state.starting;
+      }
+
+      function update() {
+        if (!panel || panel.hidden) { state.mode = 'gone'; return; }
+        if (sceneLive()) { state.mode = 'scene'; return; }
+        // The scene handed the card back (camera closed): only take it over
+        // if the page's own stream is still running, so ✕ stays meaningful.
+        if (live(state.stream)) {
+          if (video.srcObject !== state.stream) {
+            video.srcObject = state.stream;
+            video.play().catch(() => {});
+          }
+          state.mode = 'portrait';
+          return;
+        }
+        state.mode = video.srcObject ? 'scene-pending' : 'none';
+      }
+      state.update = update;
+
+      update();
+      setInterval(update, 250);
+      // Open the portrait camera as soon as the page is up: the card then
+      // shows the face from the first second, while the model warms up.
+      window.setTimeout(() => portraitStream().then(update), 250);
+    })();
+  </script>
+
+  <!-- Scene module. The page's own ?debug=1 makes main.js publish the small __story
+       hooks the portrait page drives (camera start, ?start=tree, the "开始"
+       button). A plain module tag evaluates once; a dynamic import() keyed by
+       a query string could be evaluated twice by the host page. -->
+  <script>
+    (function () {
+      const note = document.getElementById('v-boot-error');
+      const fail = (message) => {
+        if (!note) return;
+        note.hidden = false;
+        note.textContent = `场景加载失败：${message}（刷新页面重试）`;
+      };
+      window.addEventListener('error', (event) => {
+        if (event.target && event.target.id === 'scene-module') fail('脚本加载失败');
+      }, true);
+      const script = document.querySelector('script[type="module"][src]');
+      if (script) script.addEventListener('error', () => fail('脚本加载失败'));
+    })();
+  </script>
+
+  <script>
+    // Published before the big scene module parses, so the page can hand the
+    // scene its hooks: the module URL cannot carry ?debug= (a second, keyed
+    // evaluation of the same file would run the scene twice), so main.js reads
+    // this flag instead and always installs __story for the portrait page.
+    window.__PORTRAIT_PAGE = true;
+  </script>
+  <script type="module" src="./assets/js/main.js?v=25"></script>
+
+  <script type="module">
+    // Page chrome: camera start and the "开始" button. Runs after the
+    // scene module above has been requested; anything needing its hooks is
+    // queued until they exist.
+    const params = new URLSearchParams(location.search);
+    const autoCamera = params.get('auto') === '1';
+    // A bare URL keeps whatever query the page was last reloaded with, so
+    // start=heart must win over a stale ?skip=1.
+    const hintText = document.getElementById('v-hint-text');
+    const cameraButton = document.getElementById('camera-btn');
+    const cameraPanel = document.getElementById('camera-panel');
+
+    // The corner hint keeps the way back to the camera; its text follows the
+    // state so it never tells you to press C once the camera is running.
+    hintText.textContent = '想要手部画面 · 按 C 或点「开启」';
+    new MutationObserver(() => {
+      hintText.textContent = cameraPanel.hidden
+        ? '想要手部画面 · 按 C 或点「开启」'
+        : '按 C 可关闭手势识别';
+    }).observe(cameraPanel, { attributes: true, attributeFilter: ['hidden'] });
+
+    // The frame layout is tuned for the visible window: it fills the top with
+    // the camera band, so a wide laptop window works without a phone column.
+    // (On a phone the same layout fills the portrait screen.)
+
+    // Buttons should not keep focus, otherwise Space (advance) is swallowed.
+    document.addEventListener('pointerdown', (event) => {
+      const button = event.target.closest('button');
+      if (button && button.id !== 'skip-btn' && button.blur) button.blur();
+    }, true);
+
+    // Laptop webcams are usually 16:9: show a wider card there instead of
+    // cropping faces out of a square. Phones keep the square card.
+    const wideCamera = window.matchMedia('(min-width: 900px)');
+    const applyWide = () => { cameraPanel.dataset.wide = wideCamera.matches ? '1' : ''; };
+    applyWide();
+    wideCamera.addEventListener('change', applyWide);
+
+    // main.js only publishes its hooks once its scene is built, which can be
+    // after this module runs. Queue anything that needs them.
+    const pending = [];
+    const runOrQueue = (fn) => {
+      try {
+        if (window.__story) fn();
+        else pending.push(fn);
+      } catch (error) {
+        console.error(error);
+      }
+    };
+    // Check on a 50ms timer rather than per frame: frames can be hundreds of
+    // milliseconds apart early in the load (shader compilation).
+    const runPending = () => {
+      while (window.__story && pending.length) {
+        // One failing action must not stall the queue (the camera start
+        // would otherwise wait on it forever).
+        try {
+          pending.shift()();
+        } catch (error) {
+          console.error(error);
+        }
+      }
+      if (window.__story && !pending.length) window.clearInterval(pendingTimer);
+    };
+    const pendingTimer = window.setInterval(runPending, 50);
+    window.setTimeout(() => window.clearInterval(pendingTimer), 30000);
+
+    document.getElementById('skip-btn').addEventListener('click', () => {
+      // Pressing "开始" before the scene is ready still starts on load.
+      runOrQueue(() => window.__story.skip());
+    });
+
+    // 合照：一键成片，以及进入合照模式后张开手掌倒计时
+    const boothSlot = document.getElementById('v-booth-slot');
+    const boothBtn = document.getElementById('v-booth-btn');
+    const syncBoothSlot = () => {
+      boothSlot.classList.toggle('is-shown', !cameraPanel.hidden);
+    };
+    new MutationObserver(syncBoothSlot).observe(cameraPanel, { attributes: true, attributeFilter: ['hidden'] });
+    syncBoothSlot();
+    // The button only opens the booth; the shutter (or an open palm) takes
+    // the photo, so the framing and face can be checked first.
+    boothBtn.addEventListener('click', () => {
+      runOrQueue(() => window.__story.boothOpen());
+    });
+
+    // rec.html appends ?auto=1 to open the camera once the page is up.
+    if (autoCamera) {
+      let tries = 0;
+      const tick = () => {
+        if (!cameraPanel.hidden || tries++ > 40) return;
+        cameraButton.click();
+        window.setTimeout(tick, 1800);
+      };
+      window.setTimeout(tick, 260);
+    }
+  </script>
+</body>
+</html>

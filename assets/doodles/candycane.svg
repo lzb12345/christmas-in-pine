@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <path d="M40 90 C40 59 38 33 50 24 C63 14 79 26 75 43 C72 57 57 59 53 48" fill="none" stroke="#fff7eb" stroke-width="17" stroke-linecap="round"/>
+  <path d="M40 90 C40 59 38 33 50 24 C63 14 79 26 75 43 C72 57 57 59 53 48" fill="none" stroke="#e6464e" stroke-width="17" stroke-linecap="round" stroke-dasharray="9 13"/>
+  <path d="M40 90 C40 59 38 33 50 24 C63 14 79 26 75 43 C72 57 57 59 53 48" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round" opacity=".55"/>
+</svg>

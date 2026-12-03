@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="theme-color" content="#05030a" />
+<title>把回忆点缀在圣诞树 · Christmas in Pine</title>
+<meta name="description" content="半尺寸爱心炸裂成树干，用手势唤醒的绿色粒子圣诞树：彩色灯球、星云爆炸、照片与手掌旋转。" />
+<link rel="stylesheet" href="./assets/css/style.css" />
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>✦</text></svg>" />
+<script type="importmap">
+{
+  "imports": {
+    "three": "./vendor/three/build/three.module.js",
+    "three/addons/": "./vendor/three/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body class="pixel-ui">
+  <div id="stage">
+    <canvas id="scene" aria-label="粒子场景"></canvas>
+    <div class="focus-scrim" id="focus-scrim" aria-hidden="true"></div>
+    <div class="grain" aria-hidden="true"></div>
+    <div class="vignette" aria-hidden="true"></div>
+
+    <header class="hud-top">
+      <div class="mark" aria-hidden="true">✦</div>
+      <div class="top-actions">
+        <button id="photo-btn" class="pill-btn photo-btn" type="button" title="添加照片">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="4.5" width="18" height="15" rx="2.5"/><circle cx="8.5" cy="9.5" r="1.6"/><path d="M4 17l5-5 4 4 2.5-2.5L20 18"/>
+          </svg>
+          <span class="photo-label">添加照片</span>
+          <span class="photo-count" id="photo-count">0</span>
+        </button>
+        <button id="bgm-btn" class="pill-btn bgm-btn" type="button" aria-label="背景音乐开关" title="点击切换背景音乐 (M)">
+          <span class="bgm-bars" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span class="bgm-label">音乐</span>
+        </button>
+        <button id="help-btn" class="ghost-btn" type="button" aria-label="玩法指南" title="玩法指南">
+          <span class="help-glyph">?</span>
+        </button>
+        <a class="pill-btn rec-vertical-link" href="./rec.html" title="进入竖屏录制版（适合录手机竖屏视频）">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="7" y="2.5" width="10" height="19" rx="2.4"/><path d="M10.5 5h3"/>
+          </svg>
+          <span>竖屏</span>
+        </a>
+        <button id="camera-btn" class="pill-btn" type="button">
+          <span class="live-dot" aria-hidden="true"></span>
+          <span class="pill-label">开启手势控制</span>
+        </button>
+      </div>
+    </header>
+
+    <section class="ritual" id="ritual" aria-label="进度">
+      <ol class="ritual-steps" id="ritual-steps">
+        <li data-step="0"><i>♡</i><span>爱心</span></li>
+        <li data-step="1"><i>✧</i><span>生长</span></li>
+        <li data-step="2"><i>✦</i><span>彩灯</span></li>
+        <li data-step="3"><i>☆</i><span>树星</span></li>
+        <li data-step="4"><i>✺</i><span>星云</span></li>
+      </ol>
+      <div class="ritual-hint">
+        <span id="ritual-hint">左手张开</span>
+        <button id="skip-btn" class="mini-btn" type="button" title="跳过当前步骤">开始</button>
+        <button id="reset-btn" class="mini-icon" type="button" aria-label="重新开始" title="重新开始">↺</button>
+      </div>
+    </section>
+
+    <div class="hand-cursor" id="hand-cursor" aria-hidden="true"></div>
+    <div class="magic-ring" id="magic-ring" aria-hidden="true"><span></span></div>
+    <div class="flash" id="flash" aria-hidden="true"></div>
+    <div class="drop-veil" id="drop-veil" aria-hidden="true">
+      <div><span>＋</span><p>松开，让照片漂进粒子星云</p></div>
+    </div>
+
+    <div class="camera-panel" id="camera-panel" hidden>
+      <div class="cam-frame">
+        <video id="cam" playsinline muted autoplay></video>
+        <canvas id="skeleton"></canvas>
+        <span class="cam-badge"><i></i>HAND TRACKING</span>
+      </div>
+      <div class="cam-readout">
+        <span class="cam-caption">当前手势</span>
+        <strong id="gesture-name">待机</strong>
+        <button id="camera-expand" class="cam-expand" type="button" aria-label="放大摄像头，拍摄合照" title="放大镜头 · 合照">合照</button>
+        <button id="camera-close" class="cam-close" type="button" aria-label="关闭摄像头">✕</button>
+      </div>
+    </div>
+
+
+    <div class="booth" id="booth" hidden>
+      <div class="booth-scrim" aria-hidden="true"></div>
+      <div class="booth-shell">
+        <header class="booth-head">
+          <div>
+            <p class="booth-kicker">CHRISTMAS PHOTO BOOTH</p>
+            <h2>和圣诞树合照</h2>
+            <p class="booth-sub">张开手掌或按快门，开始 5 秒倒计时</p>
+          </div>
+          <button id="booth-close-top" class="booth-close" type="button" aria-label="关闭合照">✕</button>
+        </header>
+
+        <div class="booth-stage">
+          <div class="booth-card" id="booth-card">
+            <div class="booth-string" aria-hidden="true"></div>
+            <div class="booth-clip" aria-hidden="true"><span></span></div>
+            <div class="booth-media" id="booth-media" data-filter="none">
+              <video id="booth-video" playsinline muted autoplay></video>
+              <div class="booth-filter" aria-hidden="true"></div>
+              <div class="booth-doodles" id="booth-doodles" aria-hidden="true"></div>
+              <div class="booth-fx" id="booth-fx" aria-hidden="true"></div>
+              <div class="booth-emojis" id="booth-emojis"></div>
+            </div>
+            <div class="booth-caption">Merry Christmas</div>
+          </div>
+          <p class="booth-tip" id="booth-tip">张开手掌倒计时 · 选滤镜 · 点 emoji 添加</p>
+          <p class="booth-gesture" id="booth-gesture">手势：待机</p>
+        </div>
+
+        <div class="booth-controls">
+          <div class="booth-filters" id="booth-filters" role="group" aria-label="照片滤镜">
+            <button class="filter-chip is-active" type="button" data-ratio="landscape">横版 4:3</button>
+            <button class="filter-chip" type="button" data-ratio="portrait">竖版 3:4</button>
+            <span class="filter-sep" aria-hidden="true"></span>
+            <button class="filter-chip is-active" type="button" data-filter="none">原片</button>
+            <button class="filter-chip" type="button" data-filter="film">暖冬胶片</button>
+            <button class="filter-chip" type="button" data-filter="snow">雪夜</button>
+            <button class="filter-chip" type="button" data-filter="gold">金粉光斑</button>
+            <button class="filter-chip" type="button" data-filter="dream">梦幻朦胧</button>
+            <button class="filter-chip" type="button" data-filter="warm">暖调午后</button>
+          </div>
+          <div class="emoji-tray" id="emoji-tray" role="group" aria-label="emoji 装饰"></div>
+          <div class="emoji-size-row" id="emoji-size-row">
+            <span class="emoji-size-caption">贴纸大小</span>
+            <button id="emoji-smaller" class="emoji-size-btn" type="button" aria-label="缩小贴纸">−</button>
+            <input id="emoji-size" class="emoji-size" type="range" min="6" max="30" step="1" value="12" aria-label="贴纸大小" />
+            <button id="emoji-bigger" class="emoji-size-btn" type="button" aria-label="放大贴纸">＋</button>
+            <span id="emoji-size-value" class="emoji-size-value">12%</span>
+          </div>
+          <div class="booth-actions">
+            <button id="booth-clear" class="booth-clear" type="button">清空</button>
+            <button id="booth-shutter" class="booth-shutter" type="button" aria-label="拍合照"><span></span></button>
+            <div class="booth-face-tools">
+              <button id="booth-auto-hat" class="booth-hat-btn is-active" type="button" title="自动识别最多三张脸，实时跟随戴圣诞帽">🎅 帽子</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="booth-countdown" id="booth-countdown" hidden>
+        <span class="booth-countdown-number is-pixel" id="booth-countdown-number"><img class="pixel-digit" src="./assets/pixel/digit-5.svg" alt="5"></span>
+        <p class="booth-countdown-label">准备好，看镜头</p>
+      </div>
+
+      <div class="booth-flash" id="booth-flash" aria-hidden="true"></div>
+
+      <div class="booth-result" id="booth-result" hidden>
+        <button id="booth-result-close" class="booth-close booth-result-close" type="button" aria-label="关闭合照">✕</button>
+        <div class="booth-result-inner">
+          <p class="booth-kicker">YOUR CHRISTMAS PHOTO</p>
+          <h2>合照生成啦</h2>
+          <img id="booth-photo" alt="和圣诞树的合照" />
+          <p class="booth-save-note">长按图片也可以保存到手机相册</p>
+          <p class="booth-limit-note" id="booth-limit-note" hidden>树上已经挂满 24 份回忆，先删掉一些再挂。</p>
+          <button id="booth-manage" class="booth-secondary booth-manage" type="button" hidden>管理照片</button>
+          <div class="booth-result-actions">
+            <a id="booth-download" class="booth-primary" download="christmas-photo.png" href="#">保存照片</a>
+            <button id="booth-add-tree" class="booth-secondary" type="button">挂到树上</button>
+            <button id="booth-share" class="booth-secondary" type="button" hidden>分享</button>
+            <button id="booth-retake" class="booth-secondary" type="button">重拍</button>
+          </div>
+          <button id="booth-done" class="booth-done" type="button">完成</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="photo-callout" id="photo-callout" hidden>
+      <p class="callout-kicker">MEMORIES IN THE STARDUST</p>
+      <h3>把照片放进星云</h3>
+      <p class="callout-copy">选择 1–12 张照片，它们会变成漂浮的记忆卡片，和彩球、丝带一起在粒子中旋转。</p>
+      <div class="callout-actions">
+        <button id="callout-add" class="callout-btn" type="button">选择照片</button>
+        <button id="callout-booth" class="callout-secondary" type="button">先拍合照</button>
+      </div>
+      <span class="callout-note">也可以直接拖进这个页面</span>
+    </div>
+
+    <div class="photo-tools" id="photo-tools" hidden>
+      <button id="photo-prev" class="tool-round" type="button" aria-label="上一张照片">‹</button>
+      <span id="photo-index">1 / 1</span>
+      <button id="photo-next" class="tool-round" type="button" aria-label="下一张照片">›</button>
+      <button id="photo-sound" class="tool-close tool-sound" type="button" hidden>🔇 开启声音</button>
+      <button id="photo-delete" class="tool-round tool-danger" type="button" aria-label="删除这张照片" title="删除这张照片">
+        <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">
+          <path d="M5 7h14M10 11v6M14 11v6M7 7l1 12h8l1-12M9 7V5h6v2"/>
+        </svg>
+      </button>
+      <button id="photo-clear" class="tool-close tool-clear" type="button" title="清空全部照片">清空</button>
+      <button id="photo-close" class="tool-close" type="button">收起照片</button>
+    </div>
+
+    <div class="dock">
+      <div class="dock-row">
+        <div class="themes" id="themes" role="group" aria-label="配色主题"></div>
+      </div>
+    </div>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+    <div class="loader" id="loader" hidden>
+      <div class="loader-inner">
+        <div class="loader-ring"><span></span></div>
+        <p class="loader-title">正在唤醒手势模型</p>
+        <p class="loader-sub">识别双手 · 只需几秒</p>
+      </div>
+    </div>
+
+    <div class="modal" id="help-modal" hidden>
+      <div class="modal-backdrop" data-close></div>
+      <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="help-title">
+        <button class="modal-close" type="button" data-close aria-label="关闭">✕</button>
+        <p class="modal-kicker">A SMALL RITUAL</p>
+        <h2 id="help-title">用手势，唤醒这棵树</h2>
+        <p class="modal-intro">没有开启摄像头时不会自动播放：用空格 / 回车、点击画面或顶部动作按钮推进。开启摄像头后则按手势提示操作。</p>
+        <ol class="story-list">
+          <li><span class="story-index">01</span><div><strong>左手张开</strong><p>小小爱心直接落到树根处炸开；随后只凝聚最底部的一节树干。</p></div></li>
+          <li><span class="story-index">02</span><div><strong>右手挥动</strong><p>树干涌起粒子光流，树叶与彩球自下而上长出。</p></div></li>
+          <li><span class="story-index">03</span><div><strong>继续画圈</strong><p>大颗彩色灯球从树顶逐层向下亮起；填满后，金色圣诞星自动出现在树顶。</p></div></li>
+          <li><span class="story-index">04</span><div><strong>双手比心</strong><p>星星已经在树顶；比心后整棵树炸成白色卡片、彩球、金色丝带和照片的星云。</p></div></li>
+          <li><span class="story-index">05</span><div><strong>捏合 / 握拳 / 张开</strong><p>捏合放大一张漂浮照片；握拳让粒子重新聚成绿色圣诞树；张开手掌再散成星云。移动手掌可以旋转整片卡片与照片。</p></div></li>
+          <li><span class="story-index">06</span><div><strong>拍立得照片</strong><p>照片使用带英文手写体的拍立得边框；点击或捏合放大，左右切换；握拳、双掌张开或“收起照片”回到星云。</p></div></li>
+        </ol>
+        <div class="modal-foot">
+          <p>右上角「添加照片」可上传本地照片，最多 12 张，只在本页内存中处理。</p>
+          <p>键盘：空格 / 回车 推进 · G 聚树 · X 散开 · F 看照片 · B 合照 · ←/→ 旋转或切换 · P 添加照片 · 1–4 换色 · R 重播 · C 摄像头 · H 帮助</p>
+          <p>鼠标：拖动环绕视角；星云中左右拖动旋转粒子；成长/点灯阶段点击画面或滚轮加速；点击照片放大。</p>
+          <p>开启摄像头后点「合照」可放大镜头、选择胶片滤镜、添加像素 emoji 和像素贴纸，也可以打开快门旁的「帽子」跟随，识别最多 3 人并实时跟着头顶（不计入贴纸数量）；张开手掌或按快门后 5 秒倒计时，生成和完整圣诞树的拍立得，还可以把照片挂回树上。点开树上照片后可用垃圾桶删除当前照片，或用「清空」删除全部。</p>
+        </div>
+      </div>
+    </div>
+
+    <input id="photo-input" type="file" accept="image/*,video/*" multiple hidden />
+    <audio id="bgm-audio" src="./assets/audio/bgm.mp3" loop preload="auto"></audio>
+    <noscript><p class="noscript">请开启 JavaScript 以查看这场粒子仪式。</p></noscript>
+  </div>
+
+  <script type="module" src="./assets/js/main.js"></script>
+</body>
+</html>

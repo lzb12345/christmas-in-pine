@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 130 120">
+  <!-- Tall hand-drawn Santa cap with a pointed tip that flops to the right. -->
+  <path d="M26 84
+           C24 62 30 38 44 24
+           C58 10 78 6 90 14
+           C99 20 101 31 96 40
+           C92 48 84 53 82 61
+           C80 70 86 75 96 78
+           C108 81 118 85 120 92
+           C108 88 96 90 86 94
+           C70 101 44 103 31 96
+           C24 92 26 88 26 84 Z"
+        fill="#d7353d" stroke="#7f1620" stroke-width="3.6" stroke-linejoin="round"/>
+  <path d="M31 50 C42 40 56 28 70 20 C80 14 88 14 93 19"
+        stroke="#a61d28" stroke-width="2.2" fill="none" opacity=".45" stroke-linecap="round"/>
+  <path d="M34 58 C44 52 56 44 68 36"
+        stroke="#f0787d" stroke-width="2" fill="none" opacity=".4" stroke-linecap="round"/>
+  <!-- Fur band across the brow -->
+  <path d="M24 84 C40 92 62 96 82 93 C96 91 108 88 120 91
+           C112 101 90 108 70 107 C50 106 32 99 24 92 Z"
+        fill="#fff8ec" stroke="#cbbca7" stroke-width="2.6" stroke-linejoin="round"/>
+  <!-- Pom-pom at the tip -->
+  <circle cx="118" cy="95" r="12" fill="#fff8ec" stroke="#d8cbb9" stroke-width="2.6"/>
+  <circle cx="114" cy="91" r="3.4" fill="#fffdf6" opacity=".9"/>
+</svg>

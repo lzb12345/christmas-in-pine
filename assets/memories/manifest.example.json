@@ -1,0 +1,12 @@
+{
+  "memories": [
+    {
+      "type": "image",
+      "src": "./assets/memories/photo-01.jpg"
+    },
+    {
+      "type": "video",
+      "src": "./assets/memories/video-01.mp4"
+    }
+  ]
+}

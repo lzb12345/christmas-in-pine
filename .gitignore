@@ -1,0 +1,23 @@
+# OS & Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Deploy cache
+.vercel/
+.wrangler/
+
+# Personal media & copyrighted BGM (keep private, do not commit)
+assets/memories/*.jpg
+assets/memories/*.jpeg
+assets/memories/*.png
+assets/memories/*.webp
+assets/memories/*.mp4
+assets/memories/*.mov
+assets/memories/*.webm
+assets/audio/*.mp3
+assets/audio/*.m4a
+assets/audio/*.wav
+assets/audio/*.ogg
+assets/audio/*.flac

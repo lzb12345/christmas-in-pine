@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="theme-color" content="#05030a" />
+<title>Christmas in Pine · 竖屏录制</title>
+<link rel="stylesheet" href="./assets/css/style.css" />
+<link rel="stylesheet" href="./assets/css/vertical.css" />
+<link rel="stylesheet" href="./assets/css/rec.css" />
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>✦</text></svg>" />
+</head>
+<body>
+  <main class="rec">
+    <header class="rec-head-row">
+      <p class="rec-eyebrow">CHRISTMAS IN PINE · VERTICAL</p>
+      <p class="rec-foot" id="rec-status">准备中…</p>
+    </header>
+
+    <div class="rec-body">
+    <section class="rec-stage-wrap">
+      <div class="rec-stage">
+        <div class="rec-bar">
+          <span class="rec-dot" aria-hidden="true"></span>
+          <span class="rec-url" id="rec-url">vertical.html</span>
+          <span class="rec-ratio-note" id="rec-ratio-note"></span>
+          <a class="rec-open rec-back" id="rec-back" href="./index.html" title="回到横屏版">← 回到横屏</a>
+          <button class="rec-restart" id="rec-restart" type="button" title="重置流程（照片保留）">↺</button>
+        </div>
+        <iframe
+          id="stage-frame"
+          class="rec-iframe"
+          title="竖屏舞台"
+          allow="camera; microphone; autoplay; fullscreen"
+        ></iframe>
+      </div>
+    </section>
+
+    <section class="rec-panel">
+      <div class="rec-group">
+        <span class="rec-label">配色</span>
+        <div class="rec-seg rec-themes" id="rec-themes" role="group" aria-label="配色"></div>
+      </div>
+
+
+      <label class="rec-toggle">
+        <input id="rec-auto" type="checkbox" checked />
+        <span>打开舞台后自动开启摄像头</span>
+      </label>
+
+      <div class="rec-recording">
+        <p class="rec-recording-title">怎么录</p>
+        <ol class="rec-steps">
+          <li>允许摄像头权限，左边舞台上出现手部画面。</li>
+          <li>用系统录屏框选左边这块竖屏舞台，或者在手机上打开 <code>vertical.html</code> 直接录屏。</li>
+          <li>右手伸出镜头 → 爱心落下 → 挥手长树 → 捏合横扫点灯 → 双手比心。</li>
+          <li>要重录就点舞台左上角 <b>↺</b>：流程回到开头，<b>已上传的照片会保留</b>，摄像头也不会断。</li>
+          <li>录制结束后点左上角 <b>← 回到横屏</b> 回到原来的横屏版。</li>
+        </ol>
+        <p class="rec-keyboard">键盘：<kbd>空格</kbd> 推进 · <kbd>C</kbd> 开关摄像头 · <kbd>G</kbd> 聚树 · <kbd>X</kbd> 散开 · <kbd>R</kbd> 重播 · <kbd>1–4</kbd> 换色</p>
+      </div>
+    </section>
+
+    </div>
+
+  </main>
+
+  <script type="module">
+    import { THEMES } from './assets/js/themes.js';
+
+    const frame = document.getElementById('stage-frame');
+    const autoCamera = document.getElementById('rec-auto');
+    const status = document.getElementById('rec-status');
+    const urlLabel = document.getElementById('rec-url');
+    const ratioNote = document.getElementById('rec-ratio-note');
+    const themesEl = document.getElementById('rec-themes');
+
+    let options = { theme: 0 };
+
+    /**
+     * The stage address: palette and camera autostart only. Keep the URL
+     * short, it is what the stage's address bar shows.
+     */
+    function stageUrl() {
+      const params = new URLSearchParams();
+      if (options.theme) params.set('theme', String(options.theme));
+      if (autoCamera.checked) params.set('auto', '1');
+      return `./vertical.html?${params.toString()}`;
+    }
+
+
+    THEMES.forEach((theme, index) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.dataset.theme = String(index);
+      button.textContent = theme.name;
+      button.style.setProperty('--swatch', theme.accent);
+      if (index === 0) button.classList.add('is-active');
+      button.addEventListener('click', () => {
+        options.theme = index;
+        select(button);
+        // Palette only: tell the running stage instead of reloading it, so
+        // the camera does not reconnect on every colour switch.
+        const live = frame.contentWindow?.__story;
+        if (live?.setTheme) {
+          live.setTheme(index);
+          urlLabel.textContent = decodeURIComponent(stageUrl());
+          return;
+        }
+        // Not up yet (or the stage belongs to another origin): update the
+        // frame's own address so the palette applies there, without a reload.
+        try {
+          const target = new URL(frame.src, location.href);
+          target.searchParams.set('theme', String(index));
+          frame.contentWindow.location.replace(target.href);
+        } catch (error) {
+          reload();
+        }
+      });
+      themesEl.appendChild(button);
+    });
+
+    function select(button) {
+      const group = button.parentElement;
+      group.querySelectorAll('button').forEach((el) => el.classList.toggle('is-active', el === button));
+    }
+
+
+    // ↺ restarts the ritual inside the running stage instead of reloading the
+    // frame: the camera stays connected and uploaded photos survive. A real
+    // reload is only used when the stage is not reachable yet.
+    function restart() {
+      const live = frame.contentWindow?.__story;
+      if (live?.reset) {
+        if (live.boothClose) live.boothClose();
+        live.reset();
+        status.textContent = '已重置 · 照片保留';
+        return;
+      }
+      reload();
+    }
+
+    function reload() {
+      status.textContent = '正在加载舞台…';
+      const url = stageUrl();
+      frame.src = url;
+      urlLabel.textContent = decodeURIComponent(url);
+      updateRatioNote();
+    }
+
+    function updateRatioNote() {
+      const rect = frame.getBoundingClientRect();
+      const ratio = rect.height / Math.max(rect.width, 1);
+      ratioNote.textContent = `${Math.round(rect.width)} × ${Math.round(rect.height)} · 长宽比 1 : ${ratio.toFixed(2)}`;
+    }
+
+    document.getElementById('rec-restart').addEventListener('click', restart);
+    // Same-origin frame: read the status the vertical page publishes.
+    frame.addEventListener('load', () => {
+      const started = performance.now();
+      const poll = () => {
+        try {
+          const body = frame.contentDocument.body.classList;
+          const cameraOn = body.contains('has-camera');
+          const treeReady = body.contains('tree-ready');
+          status.textContent = cameraOn
+            ? (treeReady ? '圣诞树已点亮 · 自动构图已生效' : '摄像头已开启 · 把手伸进上方画面')
+            : (performance.now() - started > 6000 ? '摄像头未开启 · 点击舞台里的「开启」' : '正在启动摄像头…');
+        } catch (error) {
+          status.textContent = '舞台已就绪';
+        }
+      };
+      poll();
+      const timer = window.setInterval(poll, 900);
+      frame.addEventListener('load', () => window.clearInterval(timer), { once: true });
+    });
+
+    reload();
+    window.addEventListener('resize', updateRatioNote);
+  </script>
+</body>
+</html>
